@@ -2756,7 +2756,7 @@ applyDisplay();
 
 /* ---------- splash ---------- */
 // first visit: splash waits for "Click to enter"; return visits go straight in. "Replay intro" in the footer shows it again.
-const SEEN_KEY='acElig.entered.v1', SEEN_ID=location.pathname+'@f61f14a3cc';   // seen = THIS page at THIS release; another page or a new release shows the splash again
+const SEEN_KEY='acElig.entered.v1', SEEN_ID=location.pathname+'@0136ab5ba2';   // seen = THIS page at THIS release; another page or a new release shows the splash again
 try{ const tx=new URLSearchParams(location.search).get('tx'); if(/^(fade|morph|mask|curtain|build)$/.test(tx||'')) $('splash').dataset.tx=tx; }catch(e){}   // options page only
 // a copy of an SVG that keeps how it looks now (fills, which logo set shows) once it is moved out of the splash or header
 function frozenCopy(svg){ const c=svg.cloneNode(true), a=[svg,...svg.querySelectorAll('*')], b=[c,...c.querySelectorAll('*')];
@@ -2795,12 +2795,15 @@ function splashExit(sp){
     els.forEach((e,i)=>e.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:480,delay:300+i*80,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'}));
   }
 }
+// start in section 1 at Name (user, 28 Nov). On touch screens focusing a text box opens the keyboard,
+// so there we land on the section itself instead: no keyboard until the user taps a field.
+function startFocus(){ if(matchMedia('(pointer:coarse)').matches){ const c=$('c-apprentice'); if(!c.hasAttribute('tabindex')) c.setAttribute('tabindex','-1'); c.style.outline='none'; c.focus({preventScroll:true}); } else $('name').focus({preventScroll:true}); }
 function showSplash(){
   const sp=$('splash'); sp.classList.remove('hide','gone'); document.body.style.overflow='hidden';
   const enter=$('enter'); setTimeout(()=>enter.focus({preventScroll:true}),50);
   const close=()=>{ splashExit(sp); sp.classList.add('gone'); document.body.style.overflow='';
     try{ localStorage.setItem(SEEN_KEY,SEEN_ID); }catch(e){}
-    setTimeout(()=>{ sp.classList.add('hide'); $('dobD').focus({preventScroll:true}); },1000); };
+    setTimeout(()=>{ sp.classList.add('hide'); startFocus(); },1000); };
   enter.onclick=close;
   sp.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '||e.key==='Escape'){ e.preventDefault(); close(); } };
 }
