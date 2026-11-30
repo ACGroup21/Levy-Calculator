@@ -3387,15 +3387,18 @@ setBg();
   const orig=showStep;
   showStep=async function(i){
     const n=Math.max(0,Math.min(TOUR.length-1,i));
-    done=TR.running?say(TOUR[n]):Promise.resolve();
+    done=(TR.running&&TR.demo)?say(TOUR[n]):(synth.cancel(),Promise.resolve());   // the voice only talks while the demo is playing
     const p=orig(i), tok=TR.tok; await p;          // orig numbers the step (TR.tok) before its first wait
     if(tok!==TR.tok||!on||!TR.running||!TR.demo||TR.i>=TOUR.length-1) return;
     clearTimeout(TR.timer);                       // hold the step until its caption has been read
     await done; if(tok!==TR.tok||!TR.running||!TR.demo) return;
     TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },700); };
-  // pausing, closing or finishing the demo stops the voice
-  const tour=document.getElementById('tour');
-  new MutationObserver(()=>{ if(tour.classList.contains('hide')||tour.classList.contains('paused')) synth.cancel(); }).observe(tour,{attributes:true,attributeFilter:['class']});
+  // one rule, checked five times a second: not playing = silent, and the Play/Pause button always says what is happening.
+  // (Pause can come from the bar, the caption card, the space bar or the arrows, so we watch the state, not the buttons.)
+  const tour=document.getElementById('tour'), pb=document.getElementById('dbPause');
+  setInterval(()=>{ const playing=TR.running&&TR.demo;
+    if(!playing&&(synth.speaking||synth.pending)) synth.cancel();
+    if(TR.running&&TR.playing&&TR.i<TOUR.length-1){ const want=playing?'Pause':'Play'; if(pb.textContent!==want) pb.textContent=want; tour.classList.toggle('paused',!playing); } },200);
   window.addEventListener('pagehide',()=>synth.cancel());
   btn.addEventListener('click',()=>{ on=!on; try{ localStorage.setItem(KEY,on?'on':'off'); }catch(e){} paint();
     if(!on){ synth.cancel(); if(TR.running&&TR.demo){ clearTimeout(TR.timer); const tok=TR.tok; TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },2500); } }
