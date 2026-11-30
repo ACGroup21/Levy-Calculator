@@ -1560,6 +1560,7 @@ table.bd-t.crit td{padding:5px 10px;line-height:1.35}
     <button type="button" class="db-ctl db-step" id="dbBack" aria-label="Previous step">‹</button>
     <button type="button" class="db-ctl" id="dbPause">Pause</button>
     <button type="button" class="db-ctl db-step" id="dbNext" aria-label="Next step">›</button>
+    <button type="button" class="db-ctl db-voice" id="dbVoice" aria-pressed="true"><svg class="vo-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="vo-on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="vo-off" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="vo-t">Voice</span></button>
     <button type="button" class="db-ctl" id="dbClose">Close</button>
     <button type="button" class="db-real" id="dbReal">Do it for real →</button>
   </div>
@@ -3353,6 +3354,81 @@ setBg();
   $('jdClear').onclick=()=>{ $('jdText').value=''; $('jdOut').innerHTML=''; S.jd=null; S.mgrRoute=false; render(); sync(); $('jdText').focus(); };
   const go=$('jdGo').onclick; $('jdGo').onclick=async function(){ const r=await go.apply(this,arguments); sync(); return r; };
   sync(); })();
+</script>
+<style>
+.demo-bar .db-voice{display:inline-flex;align-items:center;gap:6px}
+.db-voice .vo-ic{width:18px;height:18px;flex:none}
+.db-voice[aria-pressed=false] .vo-on,.db-voice[aria-pressed=true] .vo-off{display:none}
+.db-voice[aria-pressed=false]{opacity:.75}
+@media (max-width:639px){.db-voice .vo-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+#tour.playing.last #dbVoice{display:none}
+</style>
+<script>
+/* Demo voice-over: plays each step's recorded clip (device voice if a clip can't load), and waits for it before moving on */
+(function(){
+  const CLIPS=["as-voice/vo-2796c072b1ce.mp3", "as-voice/vo-c92939d11733.mp3", "as-voice/vo-112efb06e493.mp3", "as-voice/vo-95ffc9170def.mp3", "as-voice/vo-43e824e71a5a.mp3", "as-voice/vo-16266d1a92e1.mp3", "as-voice/vo-aef9d0ff5bcb.mp3", "as-voice/vo-3ff99595e5f9.mp3", "as-voice/vo-714dcb817228.mp3", "as-voice/vo-c9d1c1623675.mp3", "as-voice/vo-8ef2ea0d2358.mp3", "as-voice/vo-aee7a9258ec8.mp3", "as-voice/vo-ea06d4051ce9.mp3", "as-voice/vo-e451863473c0.mp3"];   // one recorded clip per demo step, in order
+  const synth=window.speechSynthesis, hasSynth=!!(synth&&typeof SpeechSynthesisUtterance!=='undefined'), btn=document.getElementById('dbVoice');
+  if(typeof showStep!=='function'||(!hasSynth&&!CLIPS.length)){ if(btn) btn.remove(); return; }
+  const KEY='elig.demoVoice'; let on=true; try{ on=localStorage.getItem(KEY)!=='off'; }catch(e){}
+  const paint=()=>{ btn.setAttribute('aria-pressed',String(on)); btn.setAttribute('aria-label',on?'Voice-over on. Turn it off':'Voice-over off. Turn it on'); btn.title=on?'Voice-over on':'Voice-over off'; };
+  paint();
+  // backup voice: a natural British voice where the device has one, then any British, then any English voice
+  let voice=null; const pick=()=>{ if(!hasSynth) return; const vs=synth.getVoices(), en=vs.filter(v=>/^en[-_]GB/i.test(v.lang));
+    voice=en.find(v=>/natural|online|neural/i.test(v.name))||en.find(v=>/google/i.test(v.name))||en[0]||vs.find(v=>/^en/i.test(v.lang))||null; };
+  pick(); if(hasSynth&&'onvoiceschanged' in synth) synth.addEventListener('voiceschanged',pick);
+  const spoken=t=>t.replace(/‹ and ›/g,'the back and next arrows').replace(/\bST code\b/g,'S T code').replace(/\bEHC plan\b/g,'E H C plan')
+    .replace(/yes\/no/g,'yes or no').replace(/;\s*!\s*means/g,'; an exclamation mark means').replace(/\s*→/g,'').replace(/([?!])\.(\s)/g,'$1$2').replace(/\s+/g,' ').trim();
+  // the clips: loaded when first needed, the next one fetched ahead so steps run on without a gap
+  const AUD={}; const clip=n=>{ if(!CLIPS[n]) return null; if(!AUD[n]){ const a=new Audio(CLIPS[n]); a.preload='auto'; AUD[n]=a; } return AUD[n]; };
+  const stopAll=()=>{ if(hasSynth) synth.cancel(); for(const k in AUD){ const a=AUD[k]; if(!a.paused) a.pause(); } };
+  // the step being read: paused in place and resumed from where it stopped (never restarted from the top)
+  let done=Promise.resolve(), cur=null;   // cur = {n step, text, a clip (or null = device voice), idx last word reached, paused, res}
+  function finish(c){ clearTimeout(c.capT); if(cur===c) cur=null; c.res(); }
+  function armCap(c){ clearTimeout(c.capT);   // never wait for ever if an 'ended' event goes missing
+    const ms=c.a?((isFinite(c.a.duration)?c.a.duration-c.a.currentTime:30)*1000+4000):Math.max(4000,c.text.slice(c.idx).split(' ').length*520)+2500;
+    c.capT=setTimeout(()=>finish(c),ms); }
+  const setVoice=u=>{ if(voice){ u.voice=voice; u.lang=voice.lang; } else u.lang='en-GB'; u.rate=1; u.pitch=1; };
+  function speakFrom(c,from){ if(!hasSynth){ finish(c); return; } c.u=null; synth.cancel(); const u=new SpeechSynthesisUtterance(c.text.slice(from)); setVoice(u); c.base=from; c.idx=from; c.u=u;
+    u.onstart=()=>{ c.lastEv=Date.now(); };
+    u.onboundary=e=>{ if(c.u!==u) return; c.idx=c.base+e.charIndex; c.seenB=true; c.lastEv=Date.now(); };   // remember the word we are on
+    u.onend=u.onerror=()=>{ if(c.u===u) finish(c); };
+    synth.speak(u); armCap(c); }
+  function backup(c){ if(cur!==c||!c.a) return; c.a.pause(); c.a=null; if(!c.paused) speakFrom(c,0); }   // a clip that won't play: use the device voice
+  const playClip=c=>c.a.play().then(()=>armCap(c),e=>{ if(!e||e.name!=='AbortError') backup(c); });
+  function say(st,n){ stopAll(); cur=null; if(!on||!st) return Promise.resolve();
+    const c={n,text:spoken(`${st.t}. ${st.x}`),idx:0,base:0,paused:false,seenB:false,lastEv:0,a:clip(n)}; c.promise=new Promise(r=>c.res=r); cur=c;
+    if(c.a){ const a=c.a; a.currentTime=0; a.onended=()=>{ if(cur===c&&c.a===a) finish(c); }; a.onerror=()=>backup(c); playClip(c); armCap(c); clip(n+1); }
+    else speakFrom(c,0);
+    return c.promise; }
+  function pauseVoice(){ const c=cur; if(!c||c.paused) return; c.paused=true; clearTimeout(c.capT); if(c.a) c.a.pause(); else if(hasSynth) synth.pause(); }
+  function resumeVoice(){ const c=cur; c.paused=false;
+    if(c.a){ playClip(c); return; }
+    const mark=Date.now(); synth.resume(); armCap(c);
+    // some device voices can't resume: if nothing is heard within 1.5s, carry on from the last word reached instead
+    setTimeout(()=>{ if(cur!==c||c.paused||c.a||c.lastEv>mark) return; if(synth.paused||c.seenB) speakFrom(c,c.seenB?c.idx:0); },1500); }
+  const orig=showStep;
+  showStep=async function(i){
+    const n=Math.max(0,Math.min(TOUR.length-1,i));
+    if(TR.running&&TR.demo&&cur&&cur.n===n&&cur.paused){ resumeVoice(); done=cur.promise; }   // Play after Pause: pick up where it stopped
+    else done=(TR.running&&TR.demo)?say(TOUR[n],n):(stopAll(),cur=null,Promise.resolve());   // the voice only talks while the demo is playing
+    const p=orig(i), tok=TR.tok; await p;          // orig numbers the step (TR.tok) before its first wait
+    if(tok!==TR.tok||!on||!TR.running||!TR.demo||TR.i>=TOUR.length-1) return;
+    clearTimeout(TR.timer);                       // hold the step until its caption has been read
+    await done; if(tok!==TR.tok||!TR.running||!TR.demo) return;
+    TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },700); };
+  // one rule, checked five times a second: not playing = the voice holds where it is (closed = silent), and the
+  // Play/Pause button always says what is happening. Pause can come from the bar, the caption card or the space bar.
+  const tour=document.getElementById('tour'), pb=document.getElementById('dbPause');
+  const busy=()=>(hasSynth&&(synth.speaking||synth.pending))||Object.values(AUD).some(a=>!a.paused);
+  setInterval(()=>{ const playing=TR.running&&TR.demo;
+    if(!TR.running){ if(cur||busy()){ cur=null; stopAll(); } }
+    else if(!playing){ if(cur) pauseVoice(); else if(busy()) stopAll(); }
+    if(TR.running&&TR.playing&&TR.i<TOUR.length-1){ const want=playing?'Pause':'Play'; if(pb.textContent!==want) pb.textContent=want; tour.classList.toggle('paused',!playing); } },200);
+  window.addEventListener('pagehide',stopAll);
+  btn.addEventListener('click',()=>{ on=!on; try{ localStorage.setItem(KEY,on?'on':'off'); }catch(e){} paint();
+    if(!on){ cur=null; stopAll(); if(TR.running&&TR.demo){ clearTimeout(TR.timer); const tok=TR.tok; TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },2500); } }
+    else if(TR.running) showStep(TR.i); });   // turning it on reads the current step
+})();
 </script>
 </body>
 </html>
