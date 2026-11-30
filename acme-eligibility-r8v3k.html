@@ -3378,30 +3378,43 @@ setBg();
   // say it the way a person would read it out
   const spoken=t=>t.replace(/‹ and ›/g,'the back and next arrows').replace(/\bST code\b/g,'S T code').replace(/\bEHC plan\b/g,'E H C plan')
     .replace(/yes\/no/g,'yes or no').replace(/;\s*!\s*means/g,'; an exclamation mark means').replace(/\s*→/g,'').replace(/\s+/g,' ').trim();
-  let done=Promise.resolve();
-  function say(st){ synth.cancel(); if(!on||!st) return Promise.resolve();
-    const text=spoken(`${st.t}. ${st.x}`), u=new SpeechSynthesisUtterance(text);
-    if(voice){ u.voice=voice; u.lang=voice.lang; } else u.lang='en-GB'; u.rate=1; u.pitch=1;
-    const cap=Math.max(4000,text.split(' ').length*520)+2500;   // never wait for ever if the device drops the 'end' event
-    return new Promise(res=>{ const t=setTimeout(res,cap); u.onend=u.onerror=()=>{ clearTimeout(t); res(); }; synth.speak(u); }); }
+  // the caption being read: paused in place and resumed from where it stopped (never restarted from the top)
+  let done=Promise.resolve(), cur=null;   // cur = {n step, text, idx last word reached, paused, res}
+  const setVoice=u=>{ if(voice){ u.voice=voice; u.lang=voice.lang; } else u.lang='en-GB'; u.rate=1; u.pitch=1; };
+  function finish(c){ clearTimeout(c.capT); if(cur===c) cur=null; c.res(); }
+  function armCap(c){ clearTimeout(c.capT); const words=c.text.slice(c.idx).split(' ').length;   // never wait for ever if the device drops the 'end' event
+    c.capT=setTimeout(()=>finish(c),Math.max(4000,words*520)+2500); }
+  function speakFrom(c,from){ c.u=null; synth.cancel(); const u=new SpeechSynthesisUtterance(c.text.slice(from)); setVoice(u); c.base=from; c.idx=from; c.u=u;
+    u.onstart=()=>{ c.lastEv=Date.now(); };
+    u.onboundary=e=>{ if(c.u!==u) return; c.idx=c.base+e.charIndex; c.seenB=true; c.lastEv=Date.now(); };   // remember the word we are on
+    u.onend=u.onerror=()=>{ if(c.u===u) finish(c); };
+    synth.speak(u); armCap(c); }
+  function say(st,n){ synth.cancel(); cur=null; if(!on||!st) return Promise.resolve();
+    const c={n,text:spoken(`${st.t}. ${st.x}`),idx:0,base:0,paused:false,seenB:false,lastEv:0}; c.promise=new Promise(r=>c.res=r); cur=c; speakFrom(c,0); return c.promise; }
+  function pauseVoice(){ const c=cur; if(!c||c.paused) return; c.paused=true; clearTimeout(c.capT); synth.pause(); }
+  function resumeVoice(){ const c=cur; c.paused=false; const mark=Date.now(); synth.resume(); armCap(c);
+    // some voices can't resume: if nothing is heard within 1.5s, carry on from the last word reached instead
+    setTimeout(()=>{ if(cur!==c||c.paused||c.lastEv>mark) return; if(synth.paused||c.seenB) speakFrom(c,c.seenB?c.idx:0); },1500); }
   const orig=showStep;
   showStep=async function(i){
     const n=Math.max(0,Math.min(TOUR.length-1,i));
-    done=(TR.running&&TR.demo)?say(TOUR[n]):(synth.cancel(),Promise.resolve());   // the voice only talks while the demo is playing
+    if(TR.running&&TR.demo&&cur&&cur.n===n&&cur.paused){ resumeVoice(); done=cur.promise; }   // Play after Pause: pick up where it stopped
+    else done=(TR.running&&TR.demo)?say(TOUR[n],n):(synth.cancel(),cur=null,Promise.resolve());   // the voice only talks while the demo is playing
     const p=orig(i), tok=TR.tok; await p;          // orig numbers the step (TR.tok) before its first wait
     if(tok!==TR.tok||!on||!TR.running||!TR.demo||TR.i>=TOUR.length-1) return;
     clearTimeout(TR.timer);                       // hold the step until its caption has been read
     await done; if(tok!==TR.tok||!TR.running||!TR.demo) return;
     TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },700); };
-  // one rule, checked five times a second: not playing = silent, and the Play/Pause button always says what is happening.
-  // (Pause can come from the bar, the caption card, the space bar or the arrows, so we watch the state, not the buttons.)
+  // one rule, checked five times a second: not playing = the voice holds where it is (closed = silent), and the
+  // Play/Pause button always says what is happening. Pause can come from the bar, the caption card or the space bar.
   const tour=document.getElementById('tour'), pb=document.getElementById('dbPause');
   setInterval(()=>{ const playing=TR.running&&TR.demo;
-    if(!playing&&(synth.speaking||synth.pending)) synth.cancel();
+    if(!TR.running){ if(cur||synth.speaking||synth.pending){ cur=null; synth.cancel(); } }
+    else if(!playing){ if(cur) pauseVoice(); else if(synth.speaking&&!synth.paused) synth.cancel(); }
     if(TR.running&&TR.playing&&TR.i<TOUR.length-1){ const want=playing?'Pause':'Play'; if(pb.textContent!==want) pb.textContent=want; tour.classList.toggle('paused',!playing); } },200);
   window.addEventListener('pagehide',()=>synth.cancel());
   btn.addEventListener('click',()=>{ on=!on; try{ localStorage.setItem(KEY,on?'on':'off'); }catch(e){} paint();
-    if(!on){ synth.cancel(); if(TR.running&&TR.demo){ clearTimeout(TR.timer); const tok=TR.tok; TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },2500); } }
+    if(!on){ cur=null; synth.cancel(); if(TR.running&&TR.demo){ clearTimeout(TR.timer); const tok=TR.tok; TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },2500); } }
     else if(TR.running) showStep(TR.i); });   // turning it on reads the current step
 })();
 </script>
