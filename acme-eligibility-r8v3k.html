@@ -3364,42 +3364,53 @@ setBg();
 #tour.playing.last #dbVoice{display:none}
 </style>
 <script>
-/* Demo voice-over: reads each step's caption aloud (device voice), and waits for it before moving on */
+/* Demo voice-over: plays each step's recorded clip (device voice if a clip can't load), and waits for it before moving on */
 (function(){
-  const synth=window.speechSynthesis, btn=document.getElementById('dbVoice');
-  if(!synth||typeof SpeechSynthesisUtterance==='undefined'||typeof showStep!=='function'){ if(btn) btn.remove(); return; }
+  const CLIPS=["acme-voice/vo-2796c072b1ce.mp3", "acme-voice/vo-5b0eab30cfa4.mp3", "acme-voice/vo-112efb06e493.mp3", "acme-voice/vo-95ffc9170def.mp3", "acme-voice/vo-43e824e71a5a.mp3", "acme-voice/vo-16266d1a92e1.mp3", "acme-voice/vo-aef9d0ff5bcb.mp3", "acme-voice/vo-3ff99595e5f9.mp3", "acme-voice/vo-714dcb817228.mp3", "acme-voice/vo-c9d1c1623675.mp3", "acme-voice/vo-8ef2ea0d2358.mp3", "acme-voice/vo-aee7a9258ec8.mp3", "acme-voice/vo-ea06d4051ce9.mp3", "acme-voice/vo-e451863473c0.mp3"];   // one recorded clip per demo step, in order
+  const synth=window.speechSynthesis, hasSynth=!!(synth&&typeof SpeechSynthesisUtterance!=='undefined'), btn=document.getElementById('dbVoice');
+  if(typeof showStep!=='function'||(!hasSynth&&!CLIPS.length)){ if(btn) btn.remove(); return; }
   const KEY='elig.demoVoice'; let on=true; try{ on=localStorage.getItem(KEY)!=='off'; }catch(e){}
   const paint=()=>{ btn.setAttribute('aria-pressed',String(on)); btn.setAttribute('aria-label',on?'Voice-over on. Turn it off':'Voice-over off. Turn it on'); btn.title=on?'Voice-over on':'Voice-over off'; };
   paint();
-  // a natural British voice where the device has one, then any British, then any English voice
-  let voice=null; const pick=()=>{ const vs=synth.getVoices(), en=vs.filter(v=>/^en[-_]GB/i.test(v.lang));
+  // backup voice: a natural British voice where the device has one, then any British, then any English voice
+  let voice=null; const pick=()=>{ if(!hasSynth) return; const vs=synth.getVoices(), en=vs.filter(v=>/^en[-_]GB/i.test(v.lang));
     voice=en.find(v=>/natural|online|neural/i.test(v.name))||en.find(v=>/google/i.test(v.name))||en[0]||vs.find(v=>/^en/i.test(v.lang))||null; };
-  pick(); if('onvoiceschanged' in synth) synth.addEventListener('voiceschanged',pick);
-  // say it the way a person would read it out
+  pick(); if(hasSynth&&'onvoiceschanged' in synth) synth.addEventListener('voiceschanged',pick);
   const spoken=t=>t.replace(/‹ and ›/g,'the back and next arrows').replace(/\bST code\b/g,'S T code').replace(/\bEHC plan\b/g,'E H C plan')
-    .replace(/yes\/no/g,'yes or no').replace(/;\s*!\s*means/g,'; an exclamation mark means').replace(/\s*→/g,'').replace(/\s+/g,' ').trim();
-  // the caption being read: paused in place and resumed from where it stopped (never restarted from the top)
-  let done=Promise.resolve(), cur=null;   // cur = {n step, text, idx last word reached, paused, res}
-  const setVoice=u=>{ if(voice){ u.voice=voice; u.lang=voice.lang; } else u.lang='en-GB'; u.rate=1; u.pitch=1; };
+    .replace(/yes\/no/g,'yes or no').replace(/;\s*!\s*means/g,'; an exclamation mark means').replace(/\s*→/g,'').replace(/([?!])\.(\s)/g,'$1$2').replace(/\s+/g,' ').trim();
+  // the clips: loaded when first needed, the next one fetched ahead so steps run on without a gap
+  const AUD={}; const clip=n=>{ if(!CLIPS[n]) return null; if(!AUD[n]){ const a=new Audio(CLIPS[n]); a.preload='auto'; AUD[n]=a; } return AUD[n]; };
+  const stopAll=()=>{ if(hasSynth) synth.cancel(); for(const k in AUD){ const a=AUD[k]; if(!a.paused) a.pause(); } };
+  // the step being read: paused in place and resumed from where it stopped (never restarted from the top)
+  let done=Promise.resolve(), cur=null;   // cur = {n step, text, a clip (or null = device voice), idx last word reached, paused, res}
   function finish(c){ clearTimeout(c.capT); if(cur===c) cur=null; c.res(); }
-  function armCap(c){ clearTimeout(c.capT); const words=c.text.slice(c.idx).split(' ').length;   // never wait for ever if the device drops the 'end' event
-    c.capT=setTimeout(()=>finish(c),Math.max(4000,words*520)+2500); }
-  function speakFrom(c,from){ c.u=null; synth.cancel(); const u=new SpeechSynthesisUtterance(c.text.slice(from)); setVoice(u); c.base=from; c.idx=from; c.u=u;
+  function armCap(c){ clearTimeout(c.capT);   // never wait for ever if an 'ended' event goes missing
+    const ms=c.a?((isFinite(c.a.duration)?c.a.duration-c.a.currentTime:30)*1000+4000):Math.max(4000,c.text.slice(c.idx).split(' ').length*520)+2500;
+    c.capT=setTimeout(()=>finish(c),ms); }
+  const setVoice=u=>{ if(voice){ u.voice=voice; u.lang=voice.lang; } else u.lang='en-GB'; u.rate=1; u.pitch=1; };
+  function speakFrom(c,from){ if(!hasSynth){ finish(c); return; } c.u=null; synth.cancel(); const u=new SpeechSynthesisUtterance(c.text.slice(from)); setVoice(u); c.base=from; c.idx=from; c.u=u;
     u.onstart=()=>{ c.lastEv=Date.now(); };
     u.onboundary=e=>{ if(c.u!==u) return; c.idx=c.base+e.charIndex; c.seenB=true; c.lastEv=Date.now(); };   // remember the word we are on
     u.onend=u.onerror=()=>{ if(c.u===u) finish(c); };
     synth.speak(u); armCap(c); }
-  function say(st,n){ synth.cancel(); cur=null; if(!on||!st) return Promise.resolve();
-    const c={n,text:spoken(`${st.t}. ${st.x}`),idx:0,base:0,paused:false,seenB:false,lastEv:0}; c.promise=new Promise(r=>c.res=r); cur=c; speakFrom(c,0); return c.promise; }
-  function pauseVoice(){ const c=cur; if(!c||c.paused) return; c.paused=true; clearTimeout(c.capT); synth.pause(); }
-  function resumeVoice(){ const c=cur; c.paused=false; const mark=Date.now(); synth.resume(); armCap(c);
-    // some voices can't resume: if nothing is heard within 1.5s, carry on from the last word reached instead
-    setTimeout(()=>{ if(cur!==c||c.paused||c.lastEv>mark) return; if(synth.paused||c.seenB) speakFrom(c,c.seenB?c.idx:0); },1500); }
+  function backup(c){ if(cur!==c||!c.a) return; c.a.pause(); c.a=null; if(!c.paused) speakFrom(c,0); }   // a clip that won't play: use the device voice
+  const playClip=c=>c.a.play().then(()=>armCap(c),e=>{ if(!e||e.name!=='AbortError') backup(c); });
+  function say(st,n){ stopAll(); cur=null; if(!on||!st) return Promise.resolve();
+    const c={n,text:spoken(`${st.t}. ${st.x}`),idx:0,base:0,paused:false,seenB:false,lastEv:0,a:clip(n)}; c.promise=new Promise(r=>c.res=r); cur=c;
+    if(c.a){ const a=c.a; a.currentTime=0; a.onended=()=>{ if(cur===c&&c.a===a) finish(c); }; a.onerror=()=>backup(c); playClip(c); armCap(c); clip(n+1); }
+    else speakFrom(c,0);
+    return c.promise; }
+  function pauseVoice(){ const c=cur; if(!c||c.paused) return; c.paused=true; clearTimeout(c.capT); if(c.a) c.a.pause(); else if(hasSynth) synth.pause(); }
+  function resumeVoice(){ const c=cur; c.paused=false;
+    if(c.a){ playClip(c); return; }
+    const mark=Date.now(); synth.resume(); armCap(c);
+    // some device voices can't resume: if nothing is heard within 1.5s, carry on from the last word reached instead
+    setTimeout(()=>{ if(cur!==c||c.paused||c.a||c.lastEv>mark) return; if(synth.paused||c.seenB) speakFrom(c,c.seenB?c.idx:0); },1500); }
   const orig=showStep;
   showStep=async function(i){
     const n=Math.max(0,Math.min(TOUR.length-1,i));
     if(TR.running&&TR.demo&&cur&&cur.n===n&&cur.paused){ resumeVoice(); done=cur.promise; }   // Play after Pause: pick up where it stopped
-    else done=(TR.running&&TR.demo)?say(TOUR[n],n):(synth.cancel(),cur=null,Promise.resolve());   // the voice only talks while the demo is playing
+    else done=(TR.running&&TR.demo)?say(TOUR[n],n):(stopAll(),cur=null,Promise.resolve());   // the voice only talks while the demo is playing
     const p=orig(i), tok=TR.tok; await p;          // orig numbers the step (TR.tok) before its first wait
     if(tok!==TR.tok||!on||!TR.running||!TR.demo||TR.i>=TOUR.length-1) return;
     clearTimeout(TR.timer);                       // hold the step until its caption has been read
@@ -3408,13 +3419,14 @@ setBg();
   // one rule, checked five times a second: not playing = the voice holds where it is (closed = silent), and the
   // Play/Pause button always says what is happening. Pause can come from the bar, the caption card or the space bar.
   const tour=document.getElementById('tour'), pb=document.getElementById('dbPause');
+  const busy=()=>(hasSynth&&(synth.speaking||synth.pending))||Object.values(AUD).some(a=>!a.paused);
   setInterval(()=>{ const playing=TR.running&&TR.demo;
-    if(!TR.running){ if(cur||synth.speaking||synth.pending){ cur=null; synth.cancel(); } }
-    else if(!playing){ if(cur) pauseVoice(); else if(synth.speaking&&!synth.paused) synth.cancel(); }
+    if(!TR.running){ if(cur||busy()){ cur=null; stopAll(); } }
+    else if(!playing){ if(cur) pauseVoice(); else if(busy()) stopAll(); }
     if(TR.running&&TR.playing&&TR.i<TOUR.length-1){ const want=playing?'Pause':'Play'; if(pb.textContent!==want) pb.textContent=want; tour.classList.toggle('paused',!playing); } },200);
-  window.addEventListener('pagehide',()=>synth.cancel());
+  window.addEventListener('pagehide',stopAll);
   btn.addEventListener('click',()=>{ on=!on; try{ localStorage.setItem(KEY,on?'on':'off'); }catch(e){} paint();
-    if(!on){ cur=null; synth.cancel(); if(TR.running&&TR.demo){ clearTimeout(TR.timer); const tok=TR.tok; TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },2500); } }
+    if(!on){ cur=null; stopAll(); if(TR.running&&TR.demo){ clearTimeout(TR.timer); const tok=TR.tok; TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },2500); } }
     else if(TR.running) showStep(TR.i); });   // turning it on reads the current step
 })();
 </script>
