@@ -1226,14 +1226,14 @@ header{position:sticky;top:0;z-index:45}
 #tour.demo .tr-nav #trBack{display:none}
 /* See a demo: a 'now playing' bar with its own controls, and a 'your turn' hand-over at the end */
 .demo-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:270;pointer-events:auto;display:none;align-items:center;gap:12px;
-  width:min(720px,calc(100vw - 24px));padding:10px 12px 10px 16px;background:#141013;color:#fff;border-radius:999px;box-shadow:0 18px 40px rgba(0,0,0,.4);font-size:14px}
+  width:min(800px,calc(100vw - 24px));padding:10px 12px 10px 16px;background:#141013;color:#fff;border-radius:999px;box-shadow:0 18px 40px rgba(0,0,0,.4);font-size:14px}
 #tour.playing .demo-bar{display:flex}
 .demo-bar .rec{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#F39AC2;white-space:nowrap}
 .demo-bar .rec i{width:8px;height:8px;border-radius:50%;background:#F39AC2;box-shadow:0 0 0 0 rgba(243,154,194,.6);animation:recPulse 1.6s ease-out infinite}
 #tour.paused .demo-bar .rec i{animation:none;opacity:.5}
 @keyframes recPulse{0%{box-shadow:0 0 0 0 rgba(243,154,194,.6)}100%{box-shadow:0 0 0 9px rgba(243,154,194,0)}}
 .demo-bar .db-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-.demo-bar .db-now{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#E9E2E6}
+.demo-bar .db-now{color:#E9E2E6;font-size:13px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
 .demo-bar .db-prog{display:flex;gap:3px}
 .demo-bar .db-prog b{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.2);transition:background .3s}
 .demo-bar .db-prog b.on{background:#F39AC2}
@@ -2810,7 +2810,7 @@ applyDisplay();
 
 /* ---------- splash ---------- */
 // first visit: splash waits for "Click to enter"; return visits go straight in. "Replay intro" in the footer shows it again.
-const SEEN_KEY='asElig.entered.v1', SEEN_ID=location.pathname+'@0136ab5ba2';   // seen = THIS page at THIS release; another page or a new release shows the splash again
+const SEEN_KEY='asElig.entered.v1', SEEN_ID=location.pathname+'@6e77d024c1';   // seen = THIS page at THIS release; another page or a new release shows the splash again
 try{ const tx=new URLSearchParams(location.search).get('tx'); if(/^(fade|morph|mask|curtain|build)$/.test(tx||'')) $('splash').dataset.tx=tx; }catch(e){}   // options page only
 // a copy of an SVG that keeps how it looks now (fills, which logo set shows) once it is moved out of the splash or header
 function frozenCopy(svg){ const c=svg.cloneNode(true), a=[svg,...svg.querySelectorAll('*')], b=[c,...c.querySelectorAll('*')];
@@ -3287,7 +3287,7 @@ async function showStep(i){
   $('trK').textContent=st.k; $('trTitle').textContent=st.t; $('trText').textContent=st.x; $('trDots').textContent=`${TR.i+1} of ${TOUR.length}`;
   $('trBack').disabled=TR.i===0; $('trNext').textContent=TR.i===TOUR.length-1?(TR.playing?'Do it for real →':'Finish'):(TR.demo?'Pause':'Next');
   $('dbBack').disabled=TR.i===0;
-  if(TR.playing){ $('dbProg').querySelectorAll('b').forEach((b,k)=>b.classList.toggle('on',k<=TR.i)); $('dbNow').textContent=TR.i===TOUR.length-1?'That’s the whole check. Your turn?':`${st.k}: ${st.t}`; $('tour').classList.toggle('last',TR.i===TOUR.length-1); }
+  if(TR.playing){ $('dbProg').querySelectorAll('b').forEach((b,k)=>b.classList.toggle('on',k<=TR.i)); $('dbNow').textContent=TR.i===TOUR.length-1?'That’s the whole check. Your turn?':`Step ${TR.i+1}: ${st.t}`; /* number + title; wraps to two lines rather than being cut off (user, 30 Nov) */ $('tour').classList.toggle('last',TR.i===TOUR.length-1); }
   clearTimeout(TR.timer); const tok=++TR.tok;
   // fill the example up to this step: earlier steps at once (if skipped past), this step typed so you can watch it
   for(let j=0;j<TR.i;j++) if(TOUR[j].demo&&!TR.done.has(j)){ await TOUR[j].demo(true); TR.done.add(j); }
