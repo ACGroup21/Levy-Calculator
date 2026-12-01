@@ -1645,7 +1645,7 @@ body{padding-top:52px}
       <li><b>25 and over:</b> government funding cut by 25%, possibly to 50% by 2031/32 (para 470). The review doesn’t say who covers the gap; this tool assumes the employer does.</li>
       <li><b>Hiring payment</b> for apprentices aged 16 to 24: up from £2,000 to £2,500, and open to levy-paying employers too (para 472).</li>
     </ul>
-    <div class="disclaimer" role="note"><b>A proposal, not law.</b> Today’s funding rules still decide what is paid. Tick <b>Show what changes if the Milburn Review is adopted</b> to see what it would mean for this check.</div>
+    <div class="disclaimer" role="note"><b>A proposal, not law.</b> On 17 November 2026 the government said it agrees with the report’s core principles, with a full response due in a White Paper in the new year. Until then, today’s funding rules decide what is paid. Tick <b>Show what changes if the Milburn Review is adopted</b> to see what it would mean for this check.</div>
     <div class="md-foot"><a href="https://assets.publishing.service.gov.uk/media/6afb1fc5ccb3ea58ac8743c1/from-a-welfare-state-to-a-working-state-full-report.pdf" target="_blank" rel="noopener">Read the full report (PDF, GOV.UK) <span aria-hidden="true">↗</span></a><button type="button" class="btn sm" id="mdOk">Close</button></div>
   </div>
 </dialog>
@@ -2219,7 +2219,7 @@ function render(){ syncLevyTick(); if(typeof syncDob==='function') syncDob();
     ${row('Net cost to Ann Summers',cNet<0?`${money(-cNet)} back`:cNet,mNet<0?`${money(-mNet)} back`:mNet,'tot')}
   </tbody>`;
   $('moneyNote').innerHTML = (o.c.inc?`Employer payments: ${o.c.incTxt}. `:'')+'<b>NI saving:</b> employers pay no National Insurance on an under-25 apprentice’s pay up to £50,270 a year (normally 15% above £5,000), until they turn 25. It’s a payroll saving, so it isn’t included in the net cost of training.'+
-    (milCol?`<details class="fold"><summary>How the Milburn figures work</summary><div><b>*</b>The Milburn Review recommends cutting government funding for over-25s by 25% (para 470), possibly to 50% by 2031/32. It doesn't say how, so this tool assumes the employer covers the 25%, as the trade press reads it. The other 75% is paid as today: from the levy first, then 25% co-investment on anything the levy doesn't cover. Under-25s would be 100% funded for any size of employer, and the hiring payment would rise to £2,500 and include levy payers (para 472). None of this is law yet: the government has agreed the “core principles”, with a full response to follow.</div></details>`:'');
+    (milCol?`<details class="fold"><summary>How the Milburn figures work</summary><div><b>*</b>The Milburn Review recommends cutting government funding for over-25s by 25% (para 470), possibly to 50% by 2031/32. It doesn't say how, so this tool assumes the employer covers the 25%, as the trade press reads it. The other 75% is paid as today: from the levy first, then 25% co-investment on anything the levy doesn't cover. Under-25s would be 100% funded for any size of employer, and the hiring payment would rise to £2,500 and include levy payers (para 472). None of this is law yet: on 17 Nov 2026 the government agreed the report’s “core principles”, with a full response due in a White Paper in the new year.</div></details>`:'');
 }
 
 /* ---------- key dates as a vertical stem: one builder, drawn in the app (#tl) and on the report's key dates page ---------- */
@@ -2841,7 +2841,7 @@ applyDisplay();
 
 /* ---------- splash ---------- */
 // first visit: splash waits for "Click to enter"; return visits go straight in. "Replay intro" in the footer shows it again.
-const SEEN_KEY='asElig.entered.v1', SEEN_ID=location.pathname+'@f35f5fd5a7';   // seen = THIS page at THIS release; another page or a new release shows the splash again
+const SEEN_KEY='asElig.entered.v1', SEEN_ID=location.pathname+'@029271baac';   // seen = THIS page at THIS release; another page or a new release shows the splash again
 try{ const tx=new URLSearchParams(location.search).get('tx'); if(/^(fade|morph|mask|curtain|build)$/.test(tx||'')) $('splash').dataset.tx=tx; }catch(e){}   // options page only
 // a copy of an SVG that keeps how it looks now (fills, which logo set shows) once it is moved out of the splash or header
 function frozenCopy(svg){ const c=svg.cloneNode(true), a=[svg,...svg.querySelectorAll('*')], b=[c,...c.querySelectorAll('*')];
