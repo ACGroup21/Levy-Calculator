@@ -3406,7 +3406,7 @@ setBg();
   const synth=window.speechSynthesis, hasSynth=!!(synth&&typeof SpeechSynthesisUtterance!=='undefined'), btn=document.getElementById('dbVoice');
   if(typeof showStep!=='function'||(!hasSynth&&!CLIPS.length)){ if(btn) btn.remove(); return; }
   const KEY='elig.demoVoice'; let on=true; try{ on=localStorage.getItem(KEY)!=='off'; }catch(e){}
-  const paint=()=>{ btn.setAttribute('aria-pressed',String(on)); btn.setAttribute('aria-label',on?'Voice-over on. Turn it off':'Voice-over off. Turn it on'); btn.title=on?'Voice-over on':'Voice-over off'; };
+  const paint=()=>{ btn.setAttribute('aria-pressed',String(on)); btn.setAttribute('aria-label','Voice-over'); btn.title=on?'Mute the voice-over':'Unmute the voice-over'; };
   paint();
   // backup voice: a natural British voice where the device has one, then any British, then any English voice
   let voice=null; const pick=()=>{ if(!hasSynth) return; const vs=synth.getVoices(), en=vs.filter(v=>/^en[-_]GB/i.test(v.lang));
@@ -3415,7 +3415,7 @@ setBg();
   const spoken=t=>t.replace(/‹ and ›/g,'the back and next arrows').replace(/\bST code\b/g,'S T code').replace(/\bEHC plan\b/g,'E H C plan')
     .replace(/yes\/no/g,'yes or no').replace(/;\s*!\s*means/g,'; an exclamation mark means').replace(/\s*→/g,'').replace(/([?!])\.(\s)/g,'$1$2').replace(/\s+/g,' ').trim();
   // the clips: loaded when first needed, the next one fetched ahead so steps run on without a gap
-  const AUD={}; const clip=n=>{ if(!CLIPS[n]) return null; if(!AUD[n]){ const a=new Audio(CLIPS[n]); a.preload='auto'; AUD[n]=a; } return AUD[n]; };
+  const AUD={}; const clip=n=>{ if(!CLIPS[n]) return null; if(!AUD[n]){ const a=new Audio(CLIPS[n]); a.preload='auto'; a.muted=!on; AUD[n]=a; } return AUD[n]; };
   const stopAll=()=>{ if(hasSynth) synth.cancel(); for(const k in AUD){ const a=AUD[k]; if(!a.paused) a.pause(); } };
   // the step being read: paused in place and resumed from where it stopped (never restarted from the top)
   let done=Promise.resolve(), cur=null;   // cur = {n step, text, a clip (or null = device voice), idx last word reached, paused, res}
@@ -3429,11 +3429,13 @@ setBg();
     u.onboundary=e=>{ if(c.u!==u) return; c.idx=c.base+e.charIndex; c.seenB=true; c.lastEv=Date.now(); };   // remember the word we are on
     u.onend=u.onerror=()=>{ if(c.u===u) finish(c); };
     synth.speak(u); armCap(c); }
-  function backup(c){ if(cur!==c||!c.a) return; c.a.pause(); c.a=null; if(!c.paused) speakFrom(c,0); }   // a clip that won't play: use the device voice
+  function backup(c){ if(cur!==c||!c.a) return; c.a.pause(); c.a=null; if(!on) finish(c); else if(!c.paused) speakFrom(c,0); }   // a clip that won't play: use the device voice
   const playClip=c=>c.a.play().then(()=>armCap(c),e=>{ if(!e||e.name!=='AbortError') backup(c); });
-  function say(st,n){ stopAll(); cur=null; if(!on||!st) return Promise.resolve();
-    const c={n,text:spoken(`${st.t}. ${st.x}`),idx:0,base:0,paused:false,seenB:false,lastEv:0,a:clip(n)}; c.promise=new Promise(r=>c.res=r); cur=c;
-    if(c.a){ const a=c.a; a.currentTime=0; a.onended=()=>{ if(cur===c&&c.a===a) finish(c); }; a.onerror=()=>backup(c); playClip(c); armCap(c); clip(n+1); }
+  // Voice button = mute: a muted clip still plays silently, so the demo keeps the same pace and unmuting picks up mid-sentence
+  function say(st,n){ stopAll(); cur=null; if(!st) return null;
+    const a0=clip(n); if(!a0&&!on) return null;   // no clip and muted: nothing to wait for, the demo keeps its usual timing
+    const c={n,text:spoken(`${st.t}. ${st.x}`),idx:0,base:0,paused:false,seenB:false,lastEv:0,a:a0}; c.promise=new Promise(r=>c.res=r); cur=c;
+    if(c.a){ const a=c.a; a.muted=!on; a.currentTime=0; a.onended=()=>{ if(cur===c&&c.a===a) finish(c); }; a.onerror=()=>backup(c); playClip(c); armCap(c); clip(n+1); }
     else speakFrom(c,0);
     return c.promise; }
   function pauseVoice(){ const c=cur; if(!c||c.paused) return; c.paused=true; clearTimeout(c.capT); if(c.a) c.a.pause(); else if(hasSynth) synth.pause(); }
@@ -3446,9 +3448,9 @@ setBg();
   showStep=async function(i){
     const n=Math.max(0,Math.min(TOUR.length-1,i));
     if(TR.running&&TR.demo&&cur&&cur.n===n&&cur.paused){ resumeVoice(); done=cur.promise; }   // Play after Pause: pick up where it stopped
-    else done=(TR.running&&TR.demo)?say(TOUR[n],n):(stopAll(),cur=null,Promise.resolve());   // the voice only talks while the demo is playing
+    else done=(TR.running&&TR.demo)?say(TOUR[n],n):(stopAll(),cur=null,null);   // the voice only talks while the demo is playing
     const p=orig(i), tok=TR.tok; await p;          // orig numbers the step (TR.tok) before its first wait
-    if(tok!==TR.tok||!on||!TR.running||!TR.demo||TR.i>=TOUR.length-1) return;
+    if(tok!==TR.tok||!done||!TR.running||!TR.demo||TR.i>=TOUR.length-1) return;
     clearTimeout(TR.timer);                       // hold the step until its caption has been read
     await done; if(tok!==TR.tok||!TR.running||!TR.demo) return;
     TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },700); };
@@ -3462,8 +3464,8 @@ setBg();
     if(TR.running&&TR.playing&&TR.i<TOUR.length-1){ const want=playing?'Pause':'Play'; if(pb.textContent!==want) pb.textContent=want; tour.classList.toggle('paused',!playing); } },200);
   window.addEventListener('pagehide',stopAll);
   btn.addEventListener('click',()=>{ on=!on; try{ localStorage.setItem(KEY,on?'on':'off'); }catch(e){} paint();
-    if(!on){ cur=null; stopAll(); if(TR.running&&TR.demo){ clearTimeout(TR.timer); const tok=TR.tok; TR.timer=setTimeout(()=>{ if(TR.running&&TR.tok===tok&&TR.i<TOUR.length-1) showStep(TR.i+1); },2500); } }
-    else if(TR.running) showStep(TR.i); });   // turning it on reads the current step
+    for(const k in AUD) AUD[k].muted=!on;   // mute or unmute in place: nothing stops, restarts or skips
+    if(!on&&cur&&!cur.a){ const c=cur; if(hasSynth) synth.cancel(); finish(c); } });   // the device voice can't be muted, so a step it was reading just moves on
 })();
 </script>
 </body>
