@@ -334,6 +334,21 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .assume{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid var(--line)}
 .assume small{flex-basis:100%;font-size:14px;color:var(--muted)}
 .btn.sm{padding:8px 16px;font-size:14px}
+.mil-what{margin:-6px 0 4px 34px}
+#milDlg{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#milDlg::backdrop{background:rgba(20,16,19,.6)}
+#milDlg .md-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 16px 0 20px}
+#milDlg h2{margin:0;font-size:20px;line-height:1.25;color:var(--ink)}
+#milDlg .md-x{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:26px;line-height:1;cursor:pointer}
+#milDlg .md-x:hover{background:var(--bg)}
+#milDlg .md-body{padding:6px 20px 20px;font-size:15px;line-height:1.55}
+#milDlg .md-body p{margin:0 0 10px}
+#milDlg h3{margin:14px 0 6px;font-size:15px;color:var(--ink)}
+#milDlg ul{margin:0 0 4px;padding-left:20px}
+#milDlg li{margin:0 0 6px}
+#milDlg .md-foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-top:14px}
+#milDlg .md-foot a{color:var(--pink-deep);font-weight:600}
+#milDlg :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .lnk{border:0;background:none;padding:4px 2px;color:var(--pink-deep);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:14px}
 .q{border-top:1px solid var(--line);padding:12px 0}
 .q:first-of-type{border-top:0;padding-top:0}
@@ -1487,6 +1502,7 @@ table.bd-t.crit td{padding:5px 10px;line-height:1.35}
       </div>
       </div>
       <label class="tick" style="margin-top:16px"><input type="checkbox" id="showmil" checked><span>Show what changes <b>if the Milburn Review is adopted</b></span></label>
+      <p class="mil-what"><button type="button" class="lnk" id="milInfo" aria-haspopup="dialog">What is the Milburn Review?</button></p>
     </div>
     <div class="card" id="c-reports">
       <div class="step"><b>5</b>Final Reports</div>
@@ -1564,6 +1580,21 @@ table.bd-t.crit td{padding:5px 10px;line-height:1.35}
     <button type="button" class="db-real" id="dbReal">Do it for real →</button>
   </div>
 </div>
+
+<dialog id="milDlg" aria-labelledby="mdTitle">
+  <div class="md-head"><h2 id="mdTitle">What is the Milburn Review?</h2><button type="button" class="md-x" id="mdClose" aria-label="Close">×</button></div>
+  <div class="md-body">
+    <p>An independent review of young people and work, led by Alan Milburn at the Government’s request and published in November 2026. Its aim is that every young person is guaranteed the chance to earn or learn.</p>
+    <h3>What it proposes for apprenticeships</h3>
+    <ul>
+      <li><b>Under 25:</b> fully funded by government, whatever the size of the employer (para 470).</li>
+      <li><b>25 and over:</b> government funding cut by 25%, possibly to 50% by 2031/32 (para 470). The review doesn’t say who covers the gap; this tool assumes the employer does.</li>
+      <li><b>Hiring payment</b> for apprentices aged 16 to 24: up from £2,000 to £2,500, and open to levy-paying employers too (para 472).</li>
+    </ul>
+    <div class="disclaimer" role="note"><b>A proposal, not law.</b> Today’s funding rules still decide what is paid. Tick <b>Show what changes if the Milburn Review is adopted</b> to see what it would mean for this check.</div>
+    <div class="md-foot"><a href="https://assets.publishing.service.gov.uk/media/6afb1fc5ccb3ea58ac8743c1/from-a-welfare-state-to-a-working-state-full-report.pdf" target="_blank" rel="noopener">Read the full report (PDF, GOV.UK) <span aria-hidden="true">↗</span></a><button type="button" class="btn sm" id="mdOk">Close</button></div>
+  </div>
+</dialog>
 
 <div id="teamView" class="hide" role="dialog" aria-modal="true" aria-labelledby="tvTitle">
   <div class="tv-panel">
@@ -2756,7 +2787,7 @@ applyDisplay();
 
 /* ---------- splash ---------- */
 // first visit: splash waits for "Click to enter"; return visits go straight in. "Replay intro" in the footer shows it again.
-const SEEN_KEY='acElig.entered.v1', SEEN_ID=location.pathname+'@ae87871aab';   // seen = THIS page at THIS release; another page or a new release shows the splash again
+const SEEN_KEY='acElig.entered.v1', SEEN_ID=location.pathname+'@f35f5fd5a7';   // seen = THIS page at THIS release; another page or a new release shows the splash again
 try{ const tx=new URLSearchParams(location.search).get('tx'); if(/^(fade|morph|mask|curtain|build)$/.test(tx||'')) $('splash').dataset.tx=tx; }catch(e){}   // options page only
 // a copy of an SVG that keeps how it looks now (fills, which logo set shows) once it is moved out of the splash or header
 function frozenCopy(svg){ const c=svg.cloneNode(true), a=[svg,...svg.querySelectorAll('*')], b=[c,...c.querySelectorAll('*')];
@@ -3140,7 +3171,7 @@ function guideHtml(){
   <h3><span class="num">04</span> Timing</h3>
   <ul><li><b>Do you have a start date in mind?</b> Choose <b>No</b> and the checker picks the earliest good date and checks eligibility on it. Choose <b>Yes</b> to enter your own date; it is checked against funding deadlines, the 4 weeks the provider needs, weekends, bank holidays and the Christmas shutdown.</li>
   <li><b>Your busy periods</b> (months to avoid, holidays, your own dates such as stocktake) shape the suggested date. Set them once and press <b>Save my busy periods</b>; they are remembered on this computer. <b>Change my busy periods</b> opens them again.</li>
-  <li>Tick <b>Milburn</b> to see what changes if the Milburn Review is adopted. It is a proposal, not law.</li></ul>
+  <li>Tick <b>Milburn</b> to see what changes if the Milburn Review is adopted. It is a proposal, not law; <b>What is the Milburn Review?</b> explains it.</li></ul>
   <h3>Reading the result</h3>
   <div class="seals"><div>${seal('ok')}<span><b>Eligible</b></span></div><div>${seal('warn')}<span><b>Eligible, with checks</b>: confirm the items listed</span></div><div>${seal('bad')}<span><b>Not eligible</b>: the reasons are listed</span></div><div>${seal('notyet')}<span><b>Not eligible yet</b>: too young, shows when they can start</span></div></div>
   <p><b>What we checked</b> lists each point in plain English. <b>Show the funding rules</b> opens the funding-rule paragraph behind each one.</p>
@@ -3165,6 +3196,11 @@ function guideHtml(){
 }
 function openHelp(e){ if(e) e.preventDefault(); $('hvBody').innerHTML=guideHtml(); $('helpView').classList.remove('hide'); document.body.style.overflow='hidden'; $('hvClose').focus(); }
 function closeHelp(){ $('helpView').classList.add('hide'); document.body.style.overflow=''; }
+(function(){ const d=$('milDlg'); if(!d||!d.showModal) return;
+  $('milInfo').addEventListener('click',()=>d.showModal());
+  $('mdClose').addEventListener('click',()=>d.close()); $('mdOk').addEventListener('click',()=>d.close());
+  d.addEventListener('click',e=>{ if(e.target===d) d.close(); });   /* a click on the dimmed backdrop closes it */
+})();
 $('helpBtn').onclick=openHelp; $('helpLinkM').addEventListener('click',openHelp);
 const focusBack=b=>{ ((b&&b.getClientRects().length)?b:$('menuBtn')).focus(); };   // phones: header buttons are hidden behind the menu
 $('hvClose').onclick=()=>{ closeHelp(); focusBack($('helpBtn')); };
